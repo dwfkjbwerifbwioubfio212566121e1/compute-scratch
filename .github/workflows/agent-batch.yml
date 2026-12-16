@@ -1,0 +1,47 @@
+# Copy to <repo>/.github/workflows/agent-batch.yml
+# Agent-dispatchable CPU batch job: gh workflow run agent-batch.yml -f script=<path>
+name: agent-batch
+
+on:
+  workflow_dispatch:
+    inputs:
+      script:
+        description: "Script path in repo to run"
+        required: true
+        default: "batch/run.py"
+      args:
+        description: "Extra CLI args (trusted input only)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-batch-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  batch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Python deps if present
+        run: |
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Run batch script
+        run: |
+          mkdir -p out
+          python "${{ inputs.script }}" ${{ inputs.args }}
+
+      - name: Upload outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: batch-out
+          path: out/
+          if-no-files-found: warn
+          retention-days: 7
